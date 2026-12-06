@@ -1,0 +1,5 @@
+## Interface: 16001
+## Title: Innkeeper
+## Notes: Takes a PNG screenshot on level-up, death and rare loot; the Innkeeper overlay posts it to Discord.
+## SavedVariables: InnkeeperDB
+Innkeeper.lua

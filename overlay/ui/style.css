@@ -1,0 +1,396 @@
+/* The look: WoW's dark-and-gold, kept clean. Flat slate panels, one thin gold line as accent, gold titles in a
+   serif face, and plain buttons that light up gold on hover. Drawn with CSS only; no game art or game font. */
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  font-family: "Segoe UI", sans-serif;
+  font-size: 12px;
+  color: var(--text);
+  user-select: none;
+  --alpha: 0.85;
+  --gold: #ffd100;
+  --gold-soft: #e4bc56;
+  --gold-dim: rgba(255, 209, 0, 0.35);
+  --panel: #14161c;
+  --raised: rgba(255, 255, 255, 0.045);
+  --line: #2b2e37;
+  --text: #dcd7c9;
+  --muted: #8d8b85;
+  --danger: #c8402f;
+  --ok: #86c98a;
+  --warn: #e0a050;
+  --title-font: "Palatino Linotype", "Book Antiqua", Georgia, serif;
+}
+
+/* ---------- shared: frame, buttons, switches ---------- */
+
+.frame {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  /* the thin gold line along the top edge is the one ornament every panel carries */
+  box-shadow: inset 0 1px 0 var(--gold-dim), 0 6px 18px rgba(0, 0, 0, 0.55);
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+  color: var(--text);
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 2px 9px;
+  white-space: nowrap;
+  transition: border-color 0.12s, color 0.12s, background 0.12s;
+}
+button:hover { border-color: var(--gold-dim); color: var(--gold); }
+/* "red" marks a main action in the page's code; in this look a main action is outlined in gold. */
+button.red { color: var(--gold-soft); border-color: var(--gold-dim); }
+button.red:hover { background: rgba(255, 209, 0, 0.12); border-color: var(--gold); color: var(--gold); }
+button.big { font-family: var(--title-font); font-size: 15px; padding: 7px 24px; border-radius: 6px; }
+
+/* A tick box drawn as a switch. */
+input[type="checkbox"] {
+  appearance: none;
+  flex: none;
+  width: 28px;
+  height: 15px;
+  margin: 0;
+  border-radius: 8px;
+  background: #2a2d36;
+  border: 1px solid var(--line);
+  position: relative;
+  cursor: pointer;
+  transition: background 0.12s;
+}
+input[type="checkbox"]::before {
+  content: "";
+  position: absolute;
+  top: 1px;
+  left: 1px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition: left 0.12s, background 0.12s;
+}
+input[type="checkbox"]:checked { background: rgba(255, 209, 0, 0.25); border-color: var(--gold-dim); }
+input[type="checkbox"]:checked::before { left: 14px; background: var(--gold); }
+input[type="checkbox"]:disabled { opacity: 0.45; cursor: default; }
+input[type="range"] { accent-color: var(--gold-soft); }
+
+/* ---------- the bar: hangs from the top edge, in the strip WoW's own windows leave free ---------- */
+
+#toolbar {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px 5px;
+  border-top: none;
+  border-radius: 0 0 10px 10px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+  z-index: 100000;
+  opacity: 0.8;
+  max-width: 60vw;
+}
+#toolbar:hover, body.no-projects #toolbar { opacity: 1; }
+body.no-projects #actions, body.no-projects #chips { display: none; }
+
+#grip {
+  cursor: move;
+  font-family: var(--title-font);
+  font-size: 14px;
+  letter-spacing: 0.4px;
+  color: var(--gold);
+  padding-right: 2px;
+}
+
+#tabs, #chips, #actions { display: flex; align-items: center; gap: 4px; }
+/* On a crowded bar the tab names and the chips shrink; the chips always keep room, so a minimised console stays in reach. */
+#chips { flex: 1 1 auto; min-width: 120px; overflow: hidden; padding-left: 8px; border-left: 1px solid var(--line); }
+.chip { min-width: 30px; flex-shrink: 1; }
+.tab .name { max-width: 130px; overflow: hidden; text-overflow: ellipsis; }
+#chips:empty { display: none; }
+
+/* A project tab: plain text, with a gold underline on the open one. */
+.tab {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--title-font);
+  font-size: 13px;
+  color: var(--muted);
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  padding: 1px 6px 2px;
+}
+.tab:hover { color: var(--text); border-color: transparent; border-bottom-color: var(--line); }
+.tab.active, .tab.active:hover { color: var(--gold); border-bottom-color: var(--gold); }
+.tab .count {
+  font-family: "Segoe UI", sans-serif;
+  font-size: 10px;
+  color: var(--muted);
+  background: var(--raised);
+  border-radius: 7px;
+  padding: 0 5px;
+}
+.tab .count:empty { display: none; }
+.tab .x { display: none; color: var(--muted); font-size: 10px; }
+.tab:hover .x { display: inline; }
+.tab .x:hover { color: var(--danger); }
+
+/* A console chip: one per console of the open project, like a taskbar entry. The dot in front shows its state. */
+.chip {
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-radius: 10px;
+  padding: 1px 9px 1px 7px;
+}
+.chip::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: var(--muted);
+  vertical-align: 1px;
+}
+.chip.focused { color: var(--gold); border-color: var(--gold-dim); background: rgba(255, 209, 0, 0.08); }
+.chip.focused::before { background: var(--gold); }
+.chip.min { color: var(--muted); }
+.chip.min::before { background: transparent; box-shadow: inset 0 0 0 1px var(--muted); }
+.chip.exited { color: var(--danger); }
+.chip.exited::before { background: var(--danger); }
+
+/* Finish alert: a slow pulse, gold when Claude is done and orange when it waits for the user. */
+@keyframes alert-done { 50% { box-shadow: 0 0 10px 3px rgba(255, 209, 0, 0.9); border-color: #ffd100; } }
+@keyframes alert-attention { 50% { box-shadow: 0 0 10px 3px rgba(255, 120, 30, 0.95); border-color: #ff7a1e; } }
+.alert-done { animation: alert-done 1.4s ease-in-out infinite; }
+.alert-attention { animation: alert-attention 0.8s ease-in-out infinite; }
+.chip.alert-done { color: var(--gold); }
+.chip.alert-done::before { background: var(--gold); }
+.chip.alert-attention { color: #ff9a4a; }
+.chip.alert-attention::before { background: #ff9a4a; }
+.tab.alert .name::after { content: " \25CF"; color: #ff9a4a; }
+
+#wow-age { color: var(--muted); padding: 0 4px; white-space: nowrap; }
+#wow-age.fresh { color: var(--ok); }
+#wow-age.stale { color: var(--warn); }
+
+/* ---------- menu ---------- */
+
+#menu {
+  position: absolute;
+  z-index: 100003; /* above the settings window, which may sit where the menu opens */
+  min-width: 200px;
+  max-width: 420px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+#menu[hidden] { display: none; }
+#menu .heading {
+  font-size: 10px;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: var(--gold-soft);
+  padding: 5px 7px 2px;
+}
+#menu .item {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  text-align: left;
+  background: transparent;
+  border-color: transparent;
+  padding: 4px 7px;
+}
+#menu .item:hover { background: rgba(255, 209, 0, 0.08); border-color: transparent; color: var(--gold); }
+#menu .item .hint { color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+#menu .row { display: flex; align-items: center; gap: 8px; padding: 3px 7px; }
+#menu label.row { cursor: pointer; }
+#menu input[type="range"] { flex: 1; }
+
+/* ---------- title bar, shared by the consoles and the windows ---------- */
+
+.titlebar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 5px 4px 11px;
+  background: var(--raised);
+  border-bottom: 1px solid var(--line);
+  cursor: move;
+}
+.titlebar .title {
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: var(--title-font);
+  font-size: 13px;
+  letter-spacing: 0.3px;
+  color: var(--gold-soft);
+}
+/* Title bar buttons are bare signs; only the close button turns red, and only under the mouse. */
+.titlebar button, .titlebar button.red {
+  width: 22px;
+  height: 19px;
+  padding: 0;
+  line-height: 1;
+  color: var(--muted);
+  background: transparent;
+  border-color: transparent;
+}
+.titlebar button:hover { color: var(--gold); background: var(--raised); border-color: transparent; }
+.titlebar .close:hover, #settings-close:hover { color: #fff; background: var(--danger); }
+
+/* ---------- settings window ---------- */
+
+#settings-window { position: absolute; width: 480px; z-index: 100002; overflow: hidden; }
+#settings-window[hidden] { display: none; }
+#settings-window .titlebar .title { font-size: 15px; }
+#settings-window .body { padding: 6px 16px 14px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+#settings-window .section {
+  font-size: 10px;
+  letter-spacing: 0.9px;
+  text-transform: uppercase;
+  color: var(--gold-soft);
+  margin-top: 12px;
+  padding-bottom: 3px;
+  border-bottom: 1px solid var(--line);
+}
+#settings-window .row { display: flex; align-items: center; gap: 9px; padding: 3px 4px; }
+#settings-window label.row { cursor: pointer; }
+#settings-window label.row:hover { color: #fff; }
+#settings-window label.row button { margin-left: auto; }
+#settings-window .hint { color: var(--muted); }
+#settings-window input[type="range"] { flex: 1; }
+#settings-window .buttons { display: flex; justify-content: space-between; margin-top: 16px; }
+#settings-quit { color: #e2877b; border-color: rgba(200, 64, 47, 0.5); }
+#settings-quit:hover { color: #fff; background: var(--danger); border-color: var(--danger); }
+
+/* ---------- modules ---------- */
+
+/* With the AI module off, everything about projects and consoles is out of sight. */
+body:not(.mod-ai) #tabs,
+body:not(.mod-ai) #add-project,
+body:not(.mod-ai) #chips,
+body:not(.mod-ai) #actions,
+body:not(.mod-ai) #welcome,
+body:not(.mod-ai) .ai-only { display: none !important; }
+
+#settings-window .ai-only { display: flex; flex-direction: column; gap: 4px; }
+.module {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin-top: 6px;
+  padding: 6px 8px 7px;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.module .name { font-family: var(--title-font); font-size: 14px; color: var(--gold); }
+.module .row span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.module input[type="password"] {
+  flex: 2;
+  min-width: 0;
+  font: inherit;
+  color: var(--text);
+  background: #0c0d11;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 3px 7px;
+  outline: none;
+}
+.module input[type="password"]:focus { border-color: var(--gold-dim); }
+.module select, .module input.level {
+  font: inherit;
+  color: var(--text);
+  background: #0c0d11;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 2px 5px;
+  outline: none;
+}
+.module input.level { width: 4.5em; }
+.module .row span.tight { flex: 0 0 auto; }
+.module .share-head { margin-top: 5px; color: var(--gold-soft); }
+.status-ok { color: var(--ok); }
+.status-bad { color: var(--warn); }
+#settings-window .apply { margin-top: 8px; color: var(--gold-soft); }
+#settings-window .apply[hidden], .module button[hidden] { display: none; }
+
+/* ---------- welcome window ---------- */
+
+#welcome {
+  position: absolute;
+  left: 50%;
+  top: 22%;
+  transform: translateX(-50%);
+  width: 430px;
+  z-index: 99999;
+  overflow: hidden;
+}
+#welcome .body { padding: 16px 22px 20px; text-align: center; font-size: 13px; }
+#welcome .body p { color: var(--muted); margin: 0 0 16px; }
+#welcome .titlebar { cursor: default; justify-content: center; padding: 8px 11px; }
+#welcome .titlebar .title { flex: none; font-size: 17px; color: var(--gold); }
+#welcome-recent { margin-top: 16px; display: flex; flex-direction: column; gap: 3px; }
+#welcome-recent .heading { font-size: 10px; letter-spacing: 0.9px; text-transform: uppercase; color: var(--gold-soft); margin-bottom: 2px; }
+#welcome-recent button { text-align: left; overflow: hidden; text-overflow: ellipsis; padding: 4px 9px; }
+
+/* ---------- projects and their consoles ---------- */
+
+.project { position: absolute; inset: 0; visibility: hidden; pointer-events: none; }
+.project.active { visibility: visible; }
+.project.active .pane { pointer-events: auto; }
+
+.pane {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  min-width: 260px;
+  min-height: 140px;
+  background: rgba(13, 14, 18, var(--alpha));
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+}
+.pane.focused { border-color: var(--gold-dim); box-shadow: inset 0 1px 0 var(--gold-dim), 0 6px 18px rgba(0, 0, 0, 0.5); }
+.pane.focused .titlebar .title { color: var(--gold); }
+.pane.min { display: none; }
+
+/* Ghost mode: a ghosted console is dimmed and takes no clicks, so they reach the game under it.
+   The ghost button shows only while the setting is on. */
+.project.active .pane.ghost { opacity: var(--ghost-alpha, 0.35); pointer-events: none; border-style: dashed; }
+.ghost-button { display: none; }
+body.ghost-on .ghost-button { display: inline-block; }
+.chip.ghost { font-style: italic; border-style: dotted; }
+
+.term { flex: 1; min-height: 0; padding: 5px 0 0 8px; }
+.term .xterm-viewport { background-color: transparent !important; }
+.term .xterm-viewport::-webkit-scrollbar { display: none; }
+
+/* The corner to resize a console by: two short gold strokes. */
+.resize {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 14px;
+  height: 14px;
+  cursor: nwse-resize;
+  background:
+    linear-gradient(135deg, transparent 0 55%, var(--gold-dim) 55% 65%, transparent 65% 75%, var(--gold-dim) 75% 85%, transparent 85%);
+}

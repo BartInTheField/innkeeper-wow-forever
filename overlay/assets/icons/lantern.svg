@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="50%" r="70%"><stop offset="0" stop-color="#4a3112"/><stop offset="1" stop-color="#0f0b07"/></radialGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff3b0"/><stop offset=".6" stop-color="#ffb52e"/><stop offset="1" stop-color="#c46a10"/></radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff0a0"/><stop offset=".5" stop-color="#e2b33a"/><stop offset="1" stop-color="#8a6417"/></linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="44" fill="url(#gold)"/>
+  <rect x="22" y="22" width="212" height="212" rx="32" fill="url(#bg)"/>
+  <circle cx="128" cy="138" r="86" fill="#ffb52e" opacity=".18"/>
+  <!-- ring and cap -->
+  <circle cx="128" cy="50" r="13" fill="none" stroke="url(#gold)" stroke-width="8"/>
+  <path d="M88 86l40-26l40 26z" fill="#2a2a2e" stroke="url(#gold)" stroke-width="6" stroke-linejoin="round"/>
+  <!-- glass -->
+  <rect x="86" y="86" width="84" height="104" rx="8" fill="url(#glow)" stroke="#2a2a2e" stroke-width="9"/>
+  <path d="M128 86v104" stroke="#2a2a2e" stroke-width="0"/>
+  <!-- base -->
+  <rect x="76" y="188" width="104" height="20" rx="6" fill="#2a2a2e" stroke="url(#gold)" stroke-width="6"/>
+  <!-- prompt, dark against the light -->
+  <path d="M104 122l22 15l-22 15" fill="none" stroke="#3a1c05" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="130" y="154" width="26" height="10" rx="4" fill="#3a1c05"/>
+</svg>

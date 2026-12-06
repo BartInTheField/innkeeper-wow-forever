@@ -1,0 +1,248 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { normalise, resolveModules, savedOr, claudeArgs, resolveClaudeArgs, sessionFile, projectName } = require('../saved-state');
+
+const SESSION = 'f4e83ea5-7fe5-449d-b1c8-994abb458339';
+
+test('no saved state gives no projects, so no folder is opened by default', () => {
+  assert.deepEqual(normalise(null).projects, []);
+  assert.equal(normalise(null).activeProjectId, null);
+});
+
+test('the layout file of version 0.1, which has no projects, gives no projects', () => {
+  const old = { alpha: 85, toolbar: { x: 1560, y: 8 }, panes: [{ kind: 'claude', x: 2680, y: 80, w: 720, h: 460 }] };
+  assert.deepEqual(normalise(old).projects, []);
+});
+
+test('a saved project keeps its folder, its name, its pane positions and the Claude session id', () => {
+  const state = normalise({
+    version: 2,
+    alpha: 70,
+    bar: { x: 900, y: 0 },
+    activeProjectId: 'a',
+    projects: [
+      {
+        id: 'a',
+        path: 'C:\\dev\\wowai',
+        panes: [
+          { kind: 'claude', x: 10, y: 20, w: 720, h: 460, sessionId: SESSION },
+          { kind: 'shell', x: 30, y: 40, w: 500, h: 300, sessionId: SESSION },
+        ],
+      },
+    ],
+  });
+  assert.equal(state.alpha, 70);
+  assert.deepEqual(state.bar, { x: 900, y: 0 });
+  assert.equal(state.activeProjectId, 'a');
+  assert.deepEqual(state.projects, [
+    {
+      id: 'a',
+      path: 'C:\\dev\\wowai',
+      name: 'wowai',
+      panes: [
+        { kind: 'claude', x: 10, y: 20, w: 720, h: 460, sessionId: SESSION },
+        { kind: 'shell', x: 30, y: 40, w: 500, h: 300 },
+      ],
+    },
+  ]);
+});
+
+test('a pane with an unknown kind, a broken position or a session id that is no UUID is repaired or dropped', () => {
+  const state = normalise({
+    version: 2,
+    projects: [
+      {
+        id: 'a',
+        path: 'C:\\dev\\x',
+        panes: [
+          { kind: 'browser', x: 1, y: 1, w: 300, h: 200 },
+          { kind: 'shell', x: 'left', y: 1, w: 300, h: 200 },
+          { kind: 'claude', x: 1, y: 2, w: 300, h: 200, sessionId: '--dangerously-skip-permissions' },
+        ],
+      },
+    ],
+  });
+  assert.deepEqual(state.projects[0].panes, [{ kind: 'claude', x: 1, y: 2, w: 300, h: 200 }]);
+});
+
+test('a minimised pane stays minimised, and only the value true counts as minimised', () => {
+  const state = normalise({
+    version: 2,
+    projects: [
+      {
+        id: 'a',
+        path: 'C:\\dev\\x',
+        panes: [
+          { kind: 'shell', x: 1, y: 2, w: 300, h: 200, min: true },
+          { kind: 'shell', x: 3, y: 4, w: 300, h: 200, min: 'yes' },
+        ],
+      },
+    ],
+  });
+  assert.deepEqual(state.projects[0].panes, [
+    { kind: 'shell', x: 1, y: 2, w: 300, h: 200, min: true },
+    { kind: 'shell', x: 3, y: 4, w: 300, h: 200 },
+  ]);
+});
+
+test('recent folders keep their order, lose duplicates and open projects, and stop at eight', () => {
+  const many = Array.from({ length: 12 }, (_, i) => `C:\\dev\\r${i}`);
+  const state = normalise({
+    version: 2,
+    projects: [{ id: 'a', path: 'C:\\dev\\open', panes: [] }],
+    recent: ['C:\\dev\\y', 'c:\\DEV\\Y\\', 5, 'C:\\dev\\open', ...many],
+  });
+  assert.equal(state.recent.length, 8);
+  assert.deepEqual(state.recent[0], { path: 'C:\\dev\\y', name: 'y' });
+  assert.deepEqual(state.recent[1], { path: 'C:\\dev\\r0', name: 'r0' });
+  assert.deepEqual(normalise(null).recent, []);
+});
+
+test('both finish-alert switches are on by default, a saved switch is kept, and an unknown or non-boolean one is dropped', () => {
+  const defaults = normalise(null).settings;
+  assert.equal(defaults.alertSound, true);
+  assert.equal(defaults.alertVisual, true);
+  const state = normalise({ version: 2, projects: [], settings: { alertSound: false, alertVisual: 'no', debug: true } });
+  assert.equal(state.settings.alertSound, false);
+  assert.equal(state.settings.alertVisual, true);
+  assert.equal('debug' in state.settings, false);
+});
+
+test('ghost mode is on by default with a ghost opacity of 35, and a saved opacity is kept inside 10 to 80', () => {
+  assert.deepEqual(normalise(null).settings, { alertSound: true, alertVisual: true, ghostMode: true, ghostAlpha: 35 });
+  const saved = (settings) => normalise({ version: 2, projects: [], settings }).settings;
+  assert.equal(saved({ ghostMode: false }).ghostMode, false);
+  assert.equal(saved({ ghostAlpha: 50 }).ghostAlpha, 50);
+  assert.equal(saved({ ghostAlpha: 3 }).ghostAlpha, 10);
+  assert.equal(saved({ ghostAlpha: 200 }).ghostAlpha, 80);
+  assert.equal(saved({ ghostAlpha: 'half' }).ghostAlpha, 35);
+});
+
+test('a ghosted pane stays ghosted, and only the value true counts as ghosted', () => {
+  const state = normalise({
+    version: 2,
+    projects: [
+      {
+        id: 'a',
+        path: 'C:\\dev\\x',
+        panes: [
+          { kind: 'shell', x: 1, y: 2, w: 300, h: 200, ghost: true },
+          { kind: 'shell', x: 3, y: 4, w: 300, h: 200, ghost: 1 },
+        ],
+      },
+    ],
+  });
+  assert.deepEqual(state.projects[0].panes, [
+    { kind: 'shell', x: 1, y: 2, w: 300, h: 200, ghost: true },
+    { kind: 'shell', x: 3, y: 4, w: 300, h: 200 },
+  ]);
+});
+
+test('the same folder saved twice is one project, and a project without a folder is dropped', () => {
+  const state = normalise({
+    version: 2,
+    projects: [
+      { id: 'a', path: 'C:\\dev\\x', panes: [] },
+      { id: 'b', path: 'c:\\DEV\\x\\', panes: [] },
+      { id: 'c', panes: [] },
+    ],
+  });
+  assert.deepEqual(
+    state.projects.map((p) => p.id),
+    ['a']
+  );
+});
+
+test('an active project that is not in the list falls back to the first project', () => {
+  const state = normalise({ version: 2, activeProjectId: 'gone', projects: [{ id: 'a', path: 'C:\\dev\\x', panes: [] }] });
+  assert.equal(state.activeProjectId, 'a');
+});
+
+test('a Claude pane starts with a fixed session id, and resumes it once Claude Code has saved that session', () => {
+  assert.deepEqual(claudeArgs(SESSION, false), ['--session-id', SESSION]);
+  assert.deepEqual(claudeArgs(SESSION, true), ['--resume', SESSION]);
+  assert.deepEqual(claudeArgs(undefined, false), []);
+});
+
+test('a pane resumes only when its session file exists, and a session id that is no UUID never reaches the command line', () => {
+  const dir = 'C:\\Users\\N\\.claude';
+  const cwd = 'C:\\dev\\x';
+  const file = `C:\\Users\\N\\.claude\\projects\\C--dev-x\\${SESSION}.jsonl`;
+  const pane = { kind: 'claude', sessionId: SESSION };
+  assert.deepEqual(resolveClaudeArgs(dir, cwd, pane, (f) => f === file), ['--resume', SESSION]);
+  assert.deepEqual(resolveClaudeArgs(dir, cwd, pane, () => false), ['--session-id', SESSION]);
+  assert.deepEqual(resolveClaudeArgs(dir, cwd, { kind: 'claude', sessionId: '--dangerously-skip-permissions' }, () => true), []);
+  assert.deepEqual(resolveClaudeArgs(dir, cwd, { kind: 'shell', sessionId: SESSION }, () => true), []);
+});
+
+test('the session file is where Claude Code keeps the sessions of a folder', () => {
+  assert.equal(
+    sessionFile('C:\\Users\\N\\.claude', 'C:\\dev\\wowai\\workspace', SESSION),
+    `C:\\Users\\N\\.claude\\projects\\C--dev-wowai-workspace\\${SESSION}.jsonl`
+  );
+});
+
+test('a project is named after the last part of its folder', () => {
+  assert.equal(projectName('C:\\dev\\wowai\\'), 'wowai');
+  assert.equal(projectName('Z:/games/World of Warcraft'), 'World of Warcraft');
+});
+
+test('a module nobody switched yet is undecided, and a saved choice is kept', () => {
+  assert.deepEqual(normalise(null).modules, { ai: null, discord: null });
+  const saved = normalise({ version: 2, projects: [], modules: { ai: false, discord: true, chess: true } }).modules;
+  assert.deepEqual(saved, { ai: false, discord: true });
+  assert.deepEqual(normalise({ version: 2, projects: [], modules: { ai: 'yes' } }).modules, { ai: null, discord: null });
+});
+
+test('an undecided module is on when what it needs was found, and a saved choice wins over what was found', () => {
+  assert.deepEqual(resolveModules({ ai: null, discord: null }, { ai: true, discord: false }), { ai: true, discord: false });
+  assert.deepEqual(resolveModules({ ai: false, discord: true }, { ai: true, discord: false }), { ai: false, discord: true });
+  assert.deepEqual(resolveModules({ ai: true, discord: null }, { ai: false, discord: true }), { ai: true, discord: true });
+});
+
+test('the Discord address and the WoW folder are kept as text, and one never saved is null', () => {
+  const state = normalise({ version: 2, projects: [], discordWebhook: 'https://discord.com/api/webhooks/1/abc', wowDir: 'D:/Games/WoW' });
+  assert.equal(state.discordWebhook, 'https://discord.com/api/webhooks/1/abc');
+  assert.equal(state.wowDir, 'D:/Games/WoW');
+  assert.equal(normalise({ version: 2, projects: [], discordWebhook: 5, wowDir: null }).discordWebhook, null);
+  assert.equal(normalise(null).wowDir, null);
+});
+
+test('an address the user cleared stays cleared: empty text is a saved choice, unlike null', () => {
+  const cleared = normalise({ version: 2, projects: [], discordWebhook: '', wowDir: '' });
+  assert.equal(cleared.discordWebhook, '');
+  assert.equal(cleared.wowDir, '');
+  assert.equal(savedOr(cleared.discordWebhook, 'https://fallback'), '');
+  assert.equal(savedOr(null, 'https://fallback'), 'https://fallback');
+  assert.equal(savedOr(null, null), '');
+});
+
+test('the Discord share choices default to every level-up, death and blue-or-better gear drop', () => {
+  assert.deepEqual(normalise(null).discordShare, {
+    levels: true, deaths: true, loot: true, minQuality: 3, gearOnly: true, minLevel: 1, maxLevel: 999,
+  });
+});
+
+test('saved Discord share choices are kept, and unreadable ones fall back to the default', () => {
+  const raw = { version: 2, projects: [], discordShare: { levels: false, minQuality: 4, gearOnly: false, minLevel: 10, maxLevel: 60 } };
+  const share = normalise(raw).discordShare;
+  assert.equal(share.levels, false);
+  assert.equal(share.minQuality, 4);
+  assert.equal(share.gearOnly, false);
+  assert.deepEqual([share.minLevel, share.maxLevel], [10, 60]);
+  const odd = normalise({ version: 2, projects: [], discordShare: { minQuality: 2, minLevel: 0, maxLevel: 'x', deaths: 'yes' } }).discordShare;
+  assert.equal(odd.minQuality, 3, 'green is not offered: the addon reports blue and better only');
+  assert.equal(odd.minLevel, 1);
+  assert.equal(odd.maxLevel, 999);
+  assert.equal(odd.deaths, true);
+});
+
+test('the Discord channels default to one channel for everything, with no address per event', () => {
+  assert.deepEqual(normalise(null).discordChannels, { split: false, level: '', death: '', loot: '' });
+});
+
+test('saved Discord channels are kept, and anything that is no text or switch is dropped', () => {
+  const raw = { version: 2, projects: [], discordChannels: { split: true, level: 'https://discord.com/api/webhooks/2/a', death: 5, loot: ' https://x ' } };
+  assert.deepEqual(normalise(raw).discordChannels, { split: true, level: 'https://discord.com/api/webhooks/2/a', death: '', loot: 'https://x' });
+  assert.equal(normalise({ version: 2, projects: [], discordChannels: { split: 'yes' } }).discordChannels.split, false);
+});

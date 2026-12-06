@@ -1,0 +1,26 @@
+const { contextBridge, ipcRenderer } = require('electron');
+
+contextBridge.exposeInMainWorld('overlay', {
+  createPty: (id, pane, cols, rows) => ipcRenderer.send('pty:create', id, pane, cols, rows),
+  write: (id, data) => ipcRenderer.send('pty:write', id, data),
+  resize: (id, cols, rows) => ipcRenderer.send('pty:resize', id, cols, rows),
+  kill: (id) => ipcRenderer.send('pty:kill', id),
+  onData: (fn) => ipcRenderer.on('pty:data', (_e, id, data) => fn(id, data)),
+  onExit: (fn) => ipcRenderer.on('pty:exit', (_e, id, code) => fn(id, code)),
+  onSignal: (fn) => ipcRenderer.on('pane:signal', (_e, id, event) => fn(id, event)),
+  onGhostToggle: (fn) => ipcRenderer.on('overlay:ghost-toggle', () => fn()),
+  moduleStatus: (gameDir, webhook) => ipcRenderer.invoke('modules:status', gameDir, webhook),
+  isWebhookUrl: (url) => ipcRenderer.invoke('discord:valid', url),
+  installAddon: (gameDir) => ipcRenderer.invoke('addon:install', gameDir),
+  pickGameFolder: () => ipcRenderer.invoke('wow:pick-folder'),
+  restartForModules: () => ipcRenderer.send('modules:restart'),
+  setInteractive: (on) => ipcRenderer.send('overlay:interactive', on),
+  hide: () => ipcRenderer.send('overlay:hide'),
+  quit: () => ipcRenderer.send('overlay:quit'),
+  loadState: () => ipcRenderer.invoke('state:load'),
+  saveState: (state) => ipcRenderer.send('state:save', state),
+  pickProject: () => ipcRenderer.invoke('project:pick'),
+  getConfig: () => ipcRenderer.invoke('config:get'),
+  getWowState: () => ipcRenderer.invoke('wow:state'),
+  onWowState: (fn) => ipcRenderer.on('wow:state', (_e, state) => fn(state)),
+});

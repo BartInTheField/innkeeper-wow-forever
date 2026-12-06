@@ -1,0 +1,68 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Innkeeper</title>
+    <link rel="stylesheet" href="../node_modules/@xterm/xterm/css/xterm.css" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <!-- The bar: project tabs on the left, the consoles of the open project as chips, then the buttons. -->
+    <div id="toolbar" class="interactive frame">
+      <span id="grip" title="Drag to move the bar">Innkeeper</span>
+      <span id="tabs"></span>
+      <button id="add-project" class="gold" title="Open a project folder as a new tab">+ Project</button>
+      <span id="chips"></span>
+      <span id="actions">
+        <button id="add-claude" class="red" title="New Claude console in this project">+ Claude</button>
+        <button id="add-shell" class="red" title="New shell in this project">+ Shell</button>
+      </span>
+      <span id="wow-age" hidden title="Age of the character snapshot Claude reads (from the companion addon, when one is configured).">WoW data: none</span>
+      <button id="settings" class="gold" title="Settings">&#9881;</button>
+    </div>
+
+    <!-- One menu element, filled by whichever button opens it. -->
+    <div id="menu" class="interactive frame" hidden></div>
+
+    <!-- The settings window, opened by the gear button on the bar. Its rows are made in renderer.js. -->
+    <div id="settings-window" class="interactive frame" hidden>
+      <div class="titlebar">
+        <span class="title">Innkeeper settings</span>
+        <button id="settings-close" class="red" title="Close">&#10005;</button>
+      </div>
+      <div class="body">
+        <div class="section">Modules</div>
+        <div id="settings-modules"></div>
+        <!-- The settings of the AI module; hidden while that module is off. -->
+        <div class="ai-only">
+          <div class="section">Finish alert</div>
+          <div id="settings-alert"></div>
+          <div class="section">Ghost mode</div>
+          <div id="settings-ghost"></div>
+        </div>
+        <div class="section">Overlay</div>
+        <div id="settings-overlay"></div>
+        <div class="buttons">
+          <button id="settings-hide" class="gold">Hide the overlay</button>
+          <button id="settings-quit" class="red">Quit Innkeeper</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Shown while no project is open. -->
+    <div id="welcome" class="interactive frame" hidden>
+      <div class="titlebar"><span class="title">Innkeeper</span></div>
+      <div class="body">
+        <p>Open a project folder to begin. Each project gets its own tab, with its own Claude consoles and shells.</p>
+        <button id="welcome-open" class="red big">Open a project folder</button>
+        <div id="welcome-recent"></div>
+      </div>
+    </div>
+
+    <div id="canvas"></div>
+    <script src="../node_modules/@xterm/xterm/lib/xterm.js"></script>
+    <script src="../node_modules/@xterm/addon-fit/lib/addon-fit.js"></script>
+    <script src="../finish-signals.js"></script>
+    <script src="renderer.js"></script>
+  </body>
+</html>

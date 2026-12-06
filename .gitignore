@@ -1,0 +1,18 @@
+# Dependencies and build output
+node_modules/
+dist/
+
+# Hidden test runs write screenshots of the settings window here, which can show a webhook address
+overlay/smoke-out/
+
+# Local values of the developer: the Discord webhook address and the game folder
+overlay/config.json
+
+# Workspace files written while the overlay runs
+workspace/wow-state.md
+workspace/.need-sync
+
+# Session data of the terminal grid tool
+.agent-grid/
+
+*.log

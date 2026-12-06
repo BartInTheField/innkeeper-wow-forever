@@ -1,0 +1,50 @@
+{
+  "name": "wow-claude-overlay",
+  "version": "0.5.2",
+  "description": "Transparent always-on-top canvas of Claude consoles to use over World of Warcraft",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "start:hidden": "electron . --start-hidden",
+    "smoke": "electron . --smoke",
+    "package": "electron-packager . Innkeeper --platform=win32 --arch=x64 --out=../dist/v%npm_package_version% --overwrite --no-asar --icon=assets/icons/innkeeper.ico --extra-resource=../addon/Innkeeper --ignore=^/smoke-out --ignore=^/test --ignore=^/tools --ignore=^/config\\.json --ignore=^/\\.agent-grid",
+    "test": "node --test test/saved-state.test.js test/finish-signals.test.js test/discord-share.test.js test/event-strip.test.js",
+    "installer": "electron-builder --win nsis --prepackaged ../dist/v%npm_package_version%/Innkeeper-win32-x64",
+    "release": "node tools/release.js"
+  },
+  "dependencies": {
+    "@lydell/node-pty": "^1.1.0",
+    "@xterm/addon-fit": "^0.10.0",
+    "@xterm/xterm": "^5.5.0"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "electron": "^33.0.0",
+    "electron-builder": "^26.18.0",
+    "luaparse": "^0.3.1"
+  },
+  "build": {
+    "appId": "app.innkeeper.overlay",
+    "productName": "Innkeeper",
+    "directories": {
+      "output": "../dist/installer"
+    },
+    "win": {
+      "target": "nsis",
+      "icon": "assets/icons/innkeeper.ico",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Innkeeper",
+      "artifactName": "Innkeeper-Setup-${version}.exe",
+      "installerIcon": "assets/icons/innkeeper.ico",
+      "uninstallerIcon": "assets/icons/innkeeper.ico",
+      "deleteAppDataOnUninstall": false
+    }
+  }
+}

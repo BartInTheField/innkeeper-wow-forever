@@ -9,7 +9,7 @@
     "start:hidden": "electron . --start-hidden",
     "smoke": "electron . --smoke",
     "package": "electron-packager . Innkeeper --platform=win32 --arch=x64 --out=../dist/v%npm_package_version% --overwrite --no-asar --icon=assets/icons/innkeeper.ico --extra-resource=../addon/Innkeeper --ignore=^/smoke-out --ignore=^/test --ignore=^/tools --ignore=^/config\\.json --ignore=^/\\.agent-grid",
-    "test": "node --test test/saved-state.test.js test/finish-signals.test.js test/discord-share.test.js test/event-strip.test.js",
+    "test": "node --test test/saved-state.test.js test/finish-signals.test.js test/discord-share.test.js test/event-strip.test.js test/release.test.js",
     "installer": "electron-builder --win nsis --prepackaged ../dist/v%npm_package_version%/Innkeeper-win32-x64",
     "release": "node tools/release.js"
   },

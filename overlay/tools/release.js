@@ -19,7 +19,8 @@ const buildDir = path.join(repoDir, 'dist', tag, 'Innkeeper-win32-x64');
 const installer = path.join(repoDir, 'dist', 'installer', `Innkeeper-Setup-${version}.exe`);
 
 function run(file, args, options = {}) {
-  return execFileSync(file, args, { cwd: repoDir, encoding: 'utf8', ...options }).trim();
+  // With stdio 'inherit' the output goes to the terminal and execFileSync returns null.
+  return (execFileSync(file, args, { cwd: repoDir, encoding: 'utf8', ...options }) ?? '').trim();
 }
 
 function fail(message) {
@@ -80,10 +81,16 @@ function publish(commit) {
   fs.rmSync(textFile, { force: true });
 }
 
-const commit = checkReady();
-if (DRY_RUN) {
-  console.log(`release: ready to build ${tag} from ${commit.slice(0, 7)} and publish ${path.basename(installer)}`);
-  process.exit(0);
+function main() {
+  const commit = checkReady();
+  if (DRY_RUN) {
+    console.log(`release: ready to build ${tag} from ${commit.slice(0, 7)} and publish ${path.basename(installer)}`);
+    return;
+  }
+  build();
+  publish(commit);
 }
-build();
-publish(commit);
+
+if (require.main === module) main();
+
+module.exports = { run };

@@ -1,8 +1,16 @@
 ## Install Innkeeper
 
-1. Download `Innkeeper-Setup-<version>.exe` below and run it. Windows SmartScreen warns because the installer is not
-   signed: choose "More info", then "Run anyway". Innkeeper installs for your Windows user only and needs no admin rights.
-2. Start Innkeeper from the desktop shortcut. `Ctrl+Alt+C` shows or hides the overlay.
+1. Download the installer for your OS below:
+   - **Windows:** `Innkeeper-Setup-<version>.exe`. Windows SmartScreen warns because the installer is not signed:
+     choose "More info", then "Run anyway". Installs for your user only and needs no admin rights.
+   - **macOS:** `Innkeeper-<version>-arm64.dmg` (Apple Silicon) or `Innkeeper-<version>-x64.dmg` (Intel). Open the
+     `.dmg` and drag Innkeeper to Applications. Because the app is not notarized, macOS Gatekeeper may block the first
+     launch: open System Settings -> Privacy & Security and click "Open Anyway" (or run
+     `xattr -dr com.apple.quarantine /Applications/Innkeeper.app`).
+   - **Linux:** `Innkeeper-<version>-x86_64.AppImage` (`chmod +x` and run directly) or
+     `Innkeeper-<version>-amd64.deb` (`sudo apt install ./Innkeeper-<version>-amd64.deb`). Transparent click-through
+     overlays and global hotkeys work best on X11 / XWayland.
+2. Start Innkeeper. `Ctrl+Alt+C` shows or hides the overlay.
 3. Open the settings with the gear button and switch on the modules you want:
    - **AI**: Claude consoles over the game. Needs [Claude Code](https://claude.com/claude-code) installed and logged in.
    - **Discord**: posts level-ups, deaths and rare loot. Choose your WoW Forever folder (the one named `_forever_`),

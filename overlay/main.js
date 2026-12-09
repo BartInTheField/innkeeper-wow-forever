@@ -1,5 +1,5 @@
 // Transparent, always-on-top canvas of terminal panes (running `claude`) drawn over WoW.
-const { app, BrowserWindow, dialog, ipcMain, globalShortcut, screen, nativeImage } = require('electron');
+const { app, BrowserWindow, Menu, dialog, ipcMain, globalShortcut, screen, nativeImage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -9,9 +9,21 @@ const { normalise, resolveModules, savedOr, resolveClaudeArgs, projectName } = r
 const { hookSettings, parseSignal } = require('./finish-signals');
 const { startDiscordShare, isWebhookUrl } = require('./discord-share');
 const { decodeStrip, discordMessage, shouldPost, webhookFor } = require('./event-strip');
+const {
+  findOnPath,
+  defaultShell,
+  missingClaudeCommand,
+  enrichPosixEnv,
+  resolveChildDir,
+  windowIconName,
+  gameFolderDialogTitle,
+} = require('./platform');
 
 // The alert sound plays while the game has the keyboard, so it cannot wait for a click in the overlay.
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+if (process.platform === 'linux') {
+  app.commandLine.appendSwitch('enable-transparent-visuals');
+}
 // Text the hidden test run types into its first Claude pane: --smoke-input=<text>
 const SMOKE_INPUT = (process.argv.find((a) => a.startsWith('--smoke-input=')) || '').slice('--smoke-input='.length) || null;
 
@@ -65,12 +77,14 @@ function bundledAddon() {
 }
 
 function installedAddon(gameDir) {
-  return path.join(gameDir, 'Interface', 'AddOns', 'Innkeeper');
+  const iface = resolveChildDir(gameDir, 'Interface');
+  const addons = resolveChildDir(iface, 'AddOns');
+  return path.join(addons, 'Innkeeper');
 }
 
 // A game folder is a folder that holds the game's own Interface folder. Nothing is installed anywhere else.
 function isGameFolder(gameDir) {
-  return typeof gameDir === 'string' && !!gameDir && isFolder(path.join(gameDir, 'Interface'));
+  return typeof gameDir === 'string' && !!gameDir && isFolder(resolveChildDir(gameDir, 'Interface'));
 }
 
 // True when every file under source, in any subfolder, has an equal file at the same place under target.
@@ -120,41 +134,30 @@ function installAddon(gameDir) {
 
 async function pickGameFolder() {
   const result = await dialog.showOpenDialog(win, {
-    title: 'Choose the game folder, such as ...\\World of Warcraft\\_forever_',
+    title: gameFolderDialogTitle(),
     properties: ['openDirectory'],
   });
   return result.canceled ? null : result.filePaths[0];
 }
 
 let win = null;
+let cursorTimer = null;
 let ghostHotkeyTaken = false; // true when another program holds the ghost hotkey, so the settings window can say so
 const ptys = new Map();
 
 // ---------- terminals ----------
-
-function findOnPath(name) {
-  if (path.isAbsolute(name) && fs.existsSync(name)) return name;
-  const exts = ['', '.exe', '.cmd', '.bat'];
-  for (const dir of (process.env.PATH || '').split(path.delimiter)) {
-    for (const ext of exts) {
-      const candidate = path.join(dir, name + ext);
-      if (dir && fs.existsSync(candidate) && fs.statSync(candidate).isFile()) return candidate;
-    }
-  }
-  return null;
-}
 
 function claudeDir() {
   return process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
 }
 
 function commandFor(kind, cwd, pane) {
-  if (kind === 'shell') return { file: 'powershell.exe', args: ['-NoLogo'] };
+  if (kind === 'shell') return defaultShell();
   const exe = findOnPath(config.claudeCommand);
-  if (!exe) return { file: 'cmd.exe', args: ['/k', `echo Could not find "${config.claudeCommand}" on PATH`] };
+  if (!exe) return missingClaudeCommand(config.claudeCommand);
   const session = resolveClaudeArgs(claudeDir(), cwd, pane, fs.existsSync);
   const hooks = finishHookArgs(pane.id);
-  if (/\.(cmd|bat)$/i.test(exe)) {
+  if (process.platform === 'win32' && /\.(cmd|bat)$/i.test(exe)) {
     // cmd.exe strips quotes from a command line that has several quoted parts, and a settings path with a
     // space must be quoted. Such a console starts without the hooks, so without a finish alert.
     const safeHooks = hooks.some((arg) => /\s/.test(arg)) ? [] : hooks;
@@ -221,12 +224,15 @@ function removeStaleSignalDirs() {
     names = fs.readdirSync(root);
   } catch {}
   for (const name of names) {
+    if (!/^\d+$/.test(name)) continue;
     let alive = false;
     if (name !== String(process.pid)) {
       try {
         process.kill(Number(name), 0); // signal 0 only asks whether the process exists
         alive = true;
-      } catch {}
+      } catch (err) {
+        if (err && err.code === 'EPERM') alive = true;
+      }
     }
     if (alive) continue;
     try {
@@ -245,6 +251,7 @@ function ptyEnv() {
       delete env[key];
     }
   }
+  enrichPosixEnv(env);
   env.TERM = 'xterm-256color';
   env.COLORTERM = 'truecolor';
   return env;
@@ -318,6 +325,39 @@ async function pickProject() {
   return folder ? { path: folder, name: projectName(folder) } : null;
 }
 
+function setClickThrough(ignore) {
+  if (!win || win.isDestroyed()) return;
+  if (process.platform === 'linux') win.setIgnoreMouseEvents(ignore);
+  else win.setIgnoreMouseEvents(ignore, { forward: true });
+}
+
+// On Linux, Electron ignores `{ forward: true }` in setIgnoreMouseEvents, so the renderer never receives
+// mousemove while clicks pass through. Poll the pointer while the window is visible and report window-local
+// coordinates only when the cursor moves so the renderer can hit-test `.interactive` elements.
+function startLinuxCursorWatch() {
+  if (process.platform !== 'linux' || SMOKE) return;
+  let last = null;
+  cursorTimer = setInterval(() => {
+    if (!win || win.isDestroyed() || !win.isVisible()) {
+      last = null;
+      return;
+    }
+    try {
+      const pt = screen.getCursorScreenPoint();
+      if (last && last.x === pt.x && last.y === pt.y) return;
+      last = pt;
+      const b = win.getBounds();
+      send('overlay:cursor', pt.x - b.x, pt.y - b.y);
+    } catch {}
+  }, 50);
+}
+
+function stopLinuxCursorWatch() {
+  if (!cursorTimer) return;
+  clearInterval(cursorTimer);
+  cursorTimer = null;
+}
+
 function createWindow() {
   const displays = screen.getAllDisplays();
   const display = displays[config.display] || screen.getPrimaryDisplay();
@@ -336,7 +376,7 @@ function createWindow() {
     fullscreenable: false,
     show: false,
     title: 'Innkeeper',
-    icon: path.join(__dirname, 'assets', 'icons', 'innkeeper.ico'), // the taskbar icon; the exe gets the same file at build time
+    icon: path.join(__dirname, 'assets', 'icons', windowIconName()),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -344,14 +384,19 @@ function createWindow() {
     },
   });
   win.setAlwaysOnTop(true, 'screen-saver');
-  win.setIgnoreMouseEvents(true, { forward: true });
+  if (process.platform === 'darwin') {
+    win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  }
+  setClickThrough(true);
   win.loadFile(path.join(__dirname, 'ui', 'index.html'), { query: SMOKE ? { smoke: '1' } : {} });
   win.once('ready-to-show', () => {
     if (!SMOKE && !START_HIDDEN) win.showInactive();
   });
   win.on('closed', () => {
+    stopLinuxCursorWatch();
     win = null;
   });
+  startLinuxCursorWatch();
   if (SMOKE) runSmoke();
 }
 
@@ -436,9 +481,7 @@ if (!SMOKE && !app.requestSingleInstanceLock()) {
       } catch {}
     });
     ipcMain.on('pty:kill', (_e, id) => killPty(id));
-    ipcMain.on('overlay:interactive', (_e, on) => {
-      if (win) win.setIgnoreMouseEvents(!on, { forward: true });
-    });
+    ipcMain.on('overlay:interactive', (_e, on) => setClickThrough(!on));
     ipcMain.on('overlay:hide', () => win && win.hide());
     ipcMain.on('overlay:quit', () => app.quit());
     ipcMain.handle('state:load', () => normalise(readJson(stateFile())));
@@ -454,6 +497,7 @@ if (!SMOKE && !app.requestSingleInstanceLock()) {
     });
     ipcMain.handle('project:pick', pickProject);
     ipcMain.handle('config:get', () => ({
+      platform: process.platform,
       hotkey: config.hotkey,
       ghostHotkey: config.ghostHotkey,
       ghostHotkeyTaken,
@@ -477,6 +521,11 @@ if (!SMOKE && !app.requestSingleInstanceLock()) {
     });
     ipcMain.handle('wow:state', () => ({ enabled: bridge.enabled, savedAt: bridge.savedAt() }));
 
+    if (process.platform === 'darwin') {
+      // Standard Edit menu so Cmd+C / Cmd+V / Cmd+A work inside settings text inputs on macOS.
+      Menu.setApplicationMenu(Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }]));
+    }
+
     removeStaleSignalDirs();
     createWindow();
     setInterval(readSignals, 400);
@@ -494,8 +543,12 @@ if (!SMOKE && !app.requestSingleInstanceLock()) {
     }
   });
 
+  app.on('activate', () => {
+    if (win) win.showInactive();
+  });
   app.on('window-all-closed', () => app.quit());
   app.on('will-quit', () => {
+    stopLinuxCursorWatch();
     globalShortcut.unregisterAll();
     for (const id of [...ptys.keys()]) killPty(id);
     try {
